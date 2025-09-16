@@ -1,0 +1,7 @@
+**/node_modules/
+**/dist/
+**/.env
+**/populateDB.js
+Ad Filter.png
+Add lead.png
+lead page.png
