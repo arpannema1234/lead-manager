@@ -1,43 +1,16 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Sidebar from "../components/Sidebar";
 import LeadForm from "../components/LeadForm";
 import LeadList from "../components/LeadList";
-import DeleteConfirmationModal from "../components/DeleteConfirmationModal";
-import { leadService, Lead, LeadFilters } from "../services/leadService";
+import { leadService, Lead } from "../services/leadService";
 
 const App: React.FC = () => {
-    const [leads, setLeads] = useState<Lead[]>([]);
     const [showForm, setShowForm] = useState(false);
     const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
-    const [isLoading, setIsLoading] = useState(false);
     const [isFormLoading, setIsFormLoading] = useState(false);
     const [error, setError] = useState<string>("");
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-
-    // Load leads on mount
-    useEffect(() => {
-        loadLeads();
-    }, []);
-
-    const loadLeads = async (filters?: LeadFilters) => {
-        setIsLoading(true);
-        try {
-            const response = await leadService.getLeads(filters);
-            if (response.success && response.data) {
-                // Filter out any leads without _id
-                const validLeads = response.data.filter((lead) => !!lead._id);
-                setLeads(validLeads);
-            } else {
-                setError(response.message || "Failed to load leads");
-            }
-        } catch (error) {
-            console.error("Error loading leads:", error);
-            setError("Failed to load leads");
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    const [refreshTrigger, setRefreshTrigger] = useState(0);
 
     const handleCreateLead = async (leadData: any) => {
         setIsFormLoading(true);
@@ -45,7 +18,7 @@ const App: React.FC = () => {
             const response = await leadService.createLead(leadData);
             if (response.success) {
                 setShowForm(false);
-                loadLeads();
+                setRefreshTrigger((prev) => prev + 1); // Trigger refresh in LeadList
                 setError("");
             } else {
                 setError(response.message || "Failed to create lead");
@@ -70,7 +43,7 @@ const App: React.FC = () => {
             if (response.success) {
                 setSelectedLead(null);
                 setShowForm(false);
-                loadLeads();
+                setRefreshTrigger((prev) => prev + 1); // Trigger refresh in LeadList
                 setError("");
             } else {
                 setError(response.message || "Failed to update lead");
@@ -86,52 +59,6 @@ const App: React.FC = () => {
     const handleEditLead = (lead: Lead) => {
         setSelectedLead(lead);
         setShowForm(true);
-    };
-    const handleDeleteLead = (lead: Lead) => {
-        setSelectedLead(lead);
-        setShowDeleteConfirm(true);
-    };
-
-    const confirmDeleteLead = async () => {
-        if (!selectedLead?._id) return;
-
-        setIsLoading(true);
-        try {
-            await leadService.deleteLead(selectedLead._id);
-            loadLeads();
-            setShowDeleteConfirm(false);
-            setSelectedLead(null);
-        } catch (error) {
-            console.error("Error deleting lead:", error);
-            setError("Failed to delete lead");
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    const cancelDeleteLead = () => {
-        setShowDeleteConfirm(false);
-        setSelectedLead(null);
-    };
-    const handleStatusFilter = (status: string) => {
-        const filters: LeadFilters = status ? { status } : {};
-        loadLeads(filters);
-    };
-
-    const handleSearch = (query: string) => {
-        const filters: LeadFilters = query ? { search: query } : {};
-        loadLeads(filters);
-    };
-
-    const handleAdvancedFilter = (
-        advancedFilters: Array<{ id: string; column: string; value: string }>,
-        matchCondition: "AND" | "OR"
-    ) => {
-        const filters: LeadFilters = {
-            advancedFilters,
-            matchCondition,
-        };
-        loadLeads(filters);
     };
 
     const handleCloseForm = () => {
@@ -209,12 +136,9 @@ const App: React.FC = () => {
 
                     {/* Lead List */}
                     <LeadList
-                        leads={leads}
                         onEditLead={handleEditLead}
-                        onDeleteLead={handleDeleteLead}
-                        onSearch={handleSearch}
-                        onAdvancedFilter={handleAdvancedFilter}
-                        isLoading={isLoading}
+                        onError={setError}
+                        refreshTrigger={refreshTrigger}
                     />
                 </div>
             </div>
@@ -222,21 +146,14 @@ const App: React.FC = () => {
             {/* Lead Form Modal */}
             {showForm && (
                 <LeadForm
-                    onSubmit={selectedLead ? handleUpdateLead : handleCreateLead}
+                    onSubmit={
+                        selectedLead ? handleUpdateLead : handleCreateLead
+                    }
                     onClose={handleCloseForm}
                     isLoading={isFormLoading}
                     initialData={selectedLead}
                 />
             )}
-
-            {/* Delete Confirmation Modal */}
-            <DeleteConfirmationModal
-                isOpen={showDeleteConfirm}
-                lead={selectedLead}
-                isLoading={isLoading}
-                onConfirm={confirmDeleteLead}
-                onCancel={cancelDeleteLead}
-            />
         </div>
     );
 };

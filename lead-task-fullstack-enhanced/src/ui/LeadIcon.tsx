@@ -1,9 +1,9 @@
 import React from "react";
 
-const LeadIcon = () => {
+const LeadIcon: React.FC<{ className?: string }> = ({ className }) => {
     return (
         <svg
-            className="w-5 h-5"
+            className={className ? className : "w-5 h-5"}
             fill="none"
             stroke="black"
             viewBox="0 0 24 24"
